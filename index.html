@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr" ng-app="voteApp">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion de Vote - Amicale IBRA DER THIAM</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body ng-controller="MainController">
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header-section">
+            <div class="container">
+                <div class="header-content">
+                    <div class="logo-section">
+                        <img src="image.png" alt="Logo Université" class="university-logo">
+                    </div>
+                    <div class="header-text">
+                        <h1 class="header-title">
+                            <i class="fas fa-vote-yea"></i> Gestion de Vote
+                        </h1>
+                        <p class="header-subtitle"></p>
+                            <i class="#"></i> LGI2 - Université Ibra Der Thiam - LGI2
+                        </p>
+                        
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="container">
+                <!-- Statistics Section -->
+                <section class="stats-section" ng-show="candidates.length > 0">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="stat-card">
+                                <div class="stat-number">{{ candidates.length }}</div>
+                                <div class="stat-label">Candidats</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="stat-card">
+                                <div class="stat-number">{{ getTotalVotes() }}</div>
+                                <div class="stat-label">Votes Enregistrés</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="stat-card">
+                                <div class="stat-number">{{ getPositionCount() }}</div>
+                                <div class="stat-label">Postes</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Dashboard Section -->
+                <section class="dashboard-section" ng-show="candidates.length > 0">
+                    <h2 class="section-title">
+                        <i class="fas fa-chart-line"></i> Tableau de Bord
+                    </h2>
+                    
+                    <!-- Charts Row -->
+                    <div class="charts-container">
+                        <!-- Vote Distribution Chart -->
+                        <div class="chart-card">
+                            <h3 class="chart-card-title"><i class="fas fa-pie-chart"></i> Votes par Poste</h3>
+                            <div class="chart-body">
+                                <canvas id="voteDistributionChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Winners by Position -->
+                        <div class="chart-card">
+                            <h3 class="chart-card-title"><i class="fas fa-crown"></i> Gagnants par Poste</h3>
+                            <div class="winners-list">
+                                <div class="winner-item" ng-repeat="(posKey, posName) in positions" ng-attr-data-position="{{posKey}}">
+                                    <div class="winner-position-name">{{ posName }}</div>
+                                    <div class="winner-candidate" ng-if="getWinnerByPosition(posKey)">
+                                        <div class="winner-medal">🏆</div>
+                                        <div class="winner-details">
+                                            <div class="winner-candidate-name">{{ getWinnerByPosition(posKey).name }}</div>
+                                            <div class="winner-candidate-votes">{{ getVotes(getWinnerByPosition(posKey).id) }} votes</div>
+                                        </div>
+                                    </div>
+                                    <div class="no-winner" ng-if="!getWinnerByPosition(posKey)">
+                                        <p>Aucun vote</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Candidates Section -->
+                <section class="candidates-section">
+                    <h2 class="section-title">
+                        <i class="fas fa-users"></i> Nos Candidats
+                    </h2>
+                    <div class="candidates-grid">
+                        <div class="candidate-card" ng-repeat="candidate in candidates" ng-click="showCandidateDetails(candidate)">
+                            <div class="candidate-photo-wrapper">
+                                <img ng-if="candidate.photo" src="{{ candidate.photo }}" alt="{{ candidate.name }}" class="candidate-photo">
+                                <div ng-if="!candidate.photo" class="candidate-photo-placeholder">
+                                    <i class="fas fa-user"></i>
+                                </div>
+                                <button class="btn-camera" ng-click="changePhoto(candidate, $event)">
+                                    <i class="fas fa-camera"></i>
+                                </button>
+                            </div>
+                            <div class="candidate-info">
+                                <div class="candidate-name">{{ candidate.name }}</div>
+                                <div class="candidate-position">{{ getPositionName(candidate.position) }}</div>
+                                <small class="candidate-email"><i class="fas fa-envelope"></i> {{ candidate.email.split('@')[0] }}</small>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Vote & Results Section -->
+                <section class="vote-results-section">
+                    <div class="row">
+                        <!-- Vote Panel -->
+                        <div class="col-lg-6">
+                            <div class="panel vote-panel">
+                                <div class="panel-header">
+                                    <h2 class="panel-title">
+                                        <i class="fas fa-ballot-check"></i> Voter
+                                    </h2>
+                                </div>
+                                <div class="panel-body">
+                                    <div class="vote-group" ng-repeat="(posKey, posName) in positions">
+                                        <h3 class="vote-group-title">{{ posName }}</h3>
+                                        <div class="radio-group">
+                                            <label class="radio-option" ng-repeat="candidate in getCandidatesByPosition(posKey)">
+                                                <input type="radio" 
+                                                       ng-model="userVotes[posKey]" 
+                                                       value="{{ candidate.id }}" 
+                                                       name="{{ posKey }}">
+                                                <span class="radio-label">{{ candidate.name }}</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="vote-actions">
+                                        <button class="btn btn-vote" ng-click="submitVote()">
+                                            <i class="fas fa-check-circle"></i> Soumettre
+                                        </button>
+                                        <button class="btn btn-reset" ng-click="resetVote()">
+                                            <i class="fas fa-redo"></i> Réinitialiser
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Results Panel -->
+                        <div class="col-lg-6">
+                            <div class="panel results-panel">
+                                <div class="panel-header">
+                                    <h2 class="panel-title">
+                                        <i class="fas fa-chart-bar"></i> Résultats
+                                    </h2>
+                                </div>
+                                <div class="panel-body">
+                                    <div class="results-list">
+                                        <div class="result-group" ng-repeat="(posKey, posName) in positions">
+                                            <h4 class="result-title">{{ posName }}</h4>
+                                            <div class="result-item" ng-repeat="candidate in getCandidatesByPosition(posKey)">
+                                                <div class="result-name">{{ candidate.name }}</div>
+                                                <div class="result-votes">
+                                                    <span class="vote-number">{{ getVotes(candidate.id) }} vote(s)</span>
+                                                    <span class="vote-percent">{{ getPercentage(candidate.id, posKey) }}%</span>
+                                                </div>
+                                                <div class="progress-bar">
+                                                    <div class="progress-fill" ng-style="{ width: getPercentage(candidate.id, posKey) + '%' }"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button class="btn btn-refresh" ng-click="refreshResults()">
+                                        <i class="fas fa-sync-alt"></i> Actualiser
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Admin Section -->
+                <section class="admin-section">
+                    <div class="panel admin-panel">
+                        <div class="panel-header">
+                            <h2 class="panel-title">
+                                <i class="fas fa-cogs"></i> Administration
+                            </h2>
+                        </div>
+                        <div class="panel-body">
+                            <div class="admin-buttons">
+                                <button class="btn btn-add" ng-click="showAddCandidateModal()">
+                                    <i class="fas fa-user-plus"></i> Ajouter un candidat
+                                </button>
+                                <button class="btn btn-danger" ng-click="resetAllVotes()">
+                                    <i class="fas fa-trash-alt"></i> Réinitialiser votes
+                                </button>
+                                <button class="btn btn-export" ng-click="exportResults()">
+                                    <i class="fas fa-download"></i> Exporter CSV
+                                </button>
+                                <!-- Bouton Debug -->
+                                <button class="btn btn-info" ng-click="addTestCandidates()" style="background: linear-gradient(135deg, #9b59b6, #8e44ad); box-shadow: 0 5px 20px rgba(155, 89, 182, 0.3);">
+                                    <i class="fas fa-flask"></i> Ajouter données test
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer-section">
+            <p>
+                <i class="fas fa-copyright"></i> 2025 Mouhamed SARR licence Genie Informatique
+            </p>
+        </footer>
+    </div>
+
+    <!-- Hidden file input for photo uploads -->
+    <input type="file" id="hiddenFileInput" accept="image/*" style="display: none;">
+
+    <!-- Candidate Details Modal -->
+    <div class="modal-overlay" ng-if="showDetailsModal" ng-click="closeDetailsModal()">
+        <div class="modal-content" ng-click="$event.stopPropagation()" ng-if="selectedCandidate">
+            <button class="modal-close" ng-click="closeDetailsModal()">
+                <i class="fas fa-times"></i>
+            </button>
+
+            <div class="modal-header">
+                <div class="modal-photo">
+                    <img ng-if="selectedCandidate.photo" src="{{ selectedCandidate.photo }}" alt="{{ selectedCandidate.name }}" class="modal-photo-img">
+                    <div ng-if="!selectedCandidate.photo" class="modal-photo-placeholder">
+                        <i class="fas fa-user"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-body">
+                <h2 class="modal-name">{{ selectedCandidate.name }}</h2>
+                
+                <div class="modal-position">
+                    <span class="position-badge">{{ getPositionName(selectedCandidate.position) }}</span>
+                </div>
+
+                <div class="modal-details">
+                    <!-- Contact Information -->
+                    <div class="detail-section">
+                        <h3 class="detail-title">
+                            <i class="fas fa-address-card"></i> Informations de Contact
+                        </h3>
+                        <div class="detail-item">
+                            <span class="detail-label">
+                                <i class="fas fa-envelope"></i> Email:
+                            </span>
+                            <span class="detail-value">{{ selectedCandidate.email }}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">
+                                <i class="fas fa-phone"></i> Téléphone:
+                            </span>
+                            <span class="detail-value">{{ selectedCandidate.phone }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Programme -->
+                    <div class="detail-section">
+                        <h3 class="detail-title">
+                            <i class="fas fa-lightbulb"></i> Programme
+                        </h3>
+                        <p class="detail-programme">{{ selectedCandidate.programme }}</p>
+                    </div>
+
+                    <!-- Vote Statistics -->
+                    <div class="detail-section">
+                        <h3 class="detail-title">
+                            <i class="fas fa-chart-line"></i> Statistiques de Vote
+                        </h3>
+                        <div class="detail-item">
+                            <span class="detail-label">Votes reçus:</span>
+                            <span class="detail-value">{{ getVotes(selectedCandidate.id) }}</span>
+                        </div>
+                        <div class="detail-item"></div>
+                            <span class="detail-label">Pourcentage:</span>
+                            <span class="detail-value">{{ getPercentage(selectedCandidate.id, selectedCandidate.position) }}%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-vote" ng-click="closeDetailsModal()">
+                    <i class="fas fa-check-circle"></i> Fermer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Modal -->
+    <div class="alert-overlay" ng-if="showAlert" ng-click="closeAlert()">
+        <div class="alert-modal" ng-class="'alert-' + alertType" ng-click="$event.stopPropagation()">
+            <div class="alert-content">
+                <div class="alert-icon">
+                    <i ng-if="alertType === 'success'" class="fas fa-check-circle"></i>
+                    <i ng-if="alertType === 'error'" class="fas fa-exclamation-circle"></i>
+                    <i ng-if="alertType === 'warning'" class="fas fa-exclamation-triangle"></i>
+                    <i ng-if="alertType === 'info'" class="fas fa-info-circle"></i>
+                </div>
+                <div class="alert-text">
+                    <h3 class="alert-title">{{ alertTitle }}</h3>
+                    <p class="alert-message">{{ alertMessage }}</p>
+                </div>
+            </div>
+            <div class="alert-progress" ng-if="alertType === 'success'"></div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div class="alert-overlay" ng-if="showConfirm" ng-click="cancelConfirm()">
+        <div class="alert-modal confirm-modal alert-warning" ng-click="$event.stopPropagation()">
+            <div class="confirm-body">
+                <h3 class="confirm-title">
+                    <i class="fas fa-question-circle"></i> {{ confirmTitle }}
+                </h3>
+                <p class="confirm-message">{{ confirmMessage }}</p>
+                <div class="confirm-actions">
+                    <button class="btn btn-confirm" ng-click="confirmAction()">
+                        <i class="fas fa-check"></i> Confirmer
+                    </button>
+                    <button class="btn btn-cancel" ng-click="cancelConfirm()">
+                        <i class="fas fa-times"></i> Annuler
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Angular and Dependencies -->
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
